@@ -23,6 +23,7 @@ func init() {
 
 	bouncerHandler = &BouncerHandler{
 		db:                 testDB,
+		DatabaseTimeout:    defaultDatabaseTimeout,
 		StubRootURL:        "https://stub/",
 		PinHTTPSHeaderName: "X-Forwarded-Proto",
 		PinnedBaseURLHttp:  "download.cdn.mozilla.net/pub",
@@ -530,7 +531,8 @@ func TestHealthHandler(t *testing.T) {
 	}
 
 	h := &HealthHandler{
-		db: testDB,
+		db:              testDB,
+		DatabaseTimeout: defaultDatabaseTimeout,
 	}
 	w := httptest.NewRecorder()
 
