@@ -11,15 +11,9 @@ type DB struct {
 	*sql.DB
 }
 
-// NewDB returns a new database instance.
+// NewDB opens a database handle without connecting to MySQL.
 func NewDB(dsn string) (*DB, error) {
 	db, err := sql.Open("mysql", dsn)
-
-	if err != nil {
-		return nil, err
-	}
-
-	err = db.Ping()
 	if err != nil {
 		return nil, err
 	}
