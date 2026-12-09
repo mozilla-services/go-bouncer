@@ -83,6 +83,13 @@ Address on which to listen. The default value is: `:8888`
 Database DSN, see: https://github.com/go-sql-driver/mysql#dsn-data-source-name
 for more details about the format.
 
+### `BOUNCER_DB_TIMEOUT`
+
+Defaults to `10s`. Set a positive Go duration such as `500ms` or `5s` using
+this variable or `--db-timeout`. All database lookups for a redirect share
+one deadline, including time spent waiting for a connection. Each database
+health check gets its own deadline of the same duration.
+
 ### `BOUNCER_PIN_HTTPS_HEADER_NAME`
 
 When this flag is set and the request header value equals https, an HTTPS
