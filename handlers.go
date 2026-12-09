@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -116,15 +117,16 @@ type HealthHandler struct {
 	db *DB
 
 	CacheTime time.Duration
+	DBTimeout time.Duration
 }
 
-func (h *HealthHandler) check() *HealthResult {
+func (h *HealthHandler) check(ctx context.Context) *HealthResult {
 	result := &HealthResult{
 		DB:      true,
 		Healthy: true,
 	}
 
-	err := h.db.Ping()
+	err := h.db.PingContext(ctx)
 	if err != nil {
 		result.DB = false
 		result.Healthy = false
@@ -133,14 +135,16 @@ func (h *HealthHandler) check() *HealthResult {
 	return result
 }
 
-func (h *HealthHandler) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+func (h *HealthHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if h.CacheTime > 0 {
 		w.Header().Set("Cache-Control", fmt.Sprintf("max-age=%d", h.CacheTime/time.Second))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 
-	result := h.check()
+	ctx, cancel := context.WithTimeout(req.Context(), h.DBTimeout)
+	defer cancel()
+	result := h.check(ctx)
 	if !result.Healthy {
 		w.WriteHeader(http.StatusInternalServerError)
 	}
@@ -152,6 +156,7 @@ type BouncerHandler struct {
 	db *DB
 
 	CacheTime          time.Duration
+	DBTimeout          time.Duration
 	PinHTTPSHeaderName string
 	PinnedBaseURLHttp  string
 	PinnedBaseURLHttps string
@@ -160,13 +165,13 @@ type BouncerHandler struct {
 
 // URL returns the final redirect URL given a lang, os and product
 // if the string is == "", no mirror or location was found
-func (b *BouncerHandler) URL(pinHTTPS bool, lang, os, product string) (string, error) {
-	product, err := b.db.AliasFor(product)
+func (b *BouncerHandler) URL(ctx context.Context, pinHTTPS bool, lang, os, product string) (string, error) {
+	product, err := b.db.AliasFor(ctx, product)
 	if err != nil {
 		return "", err
 	}
 
-	osID, err := b.db.OSID(os)
+	osID, err := b.db.OSID(ctx, os)
 	switch {
 	case err == sql.ErrNoRows:
 		return "", nil
@@ -174,7 +179,7 @@ func (b *BouncerHandler) URL(pinHTTPS bool, lang, os, product string) (string, e
 		return "", err
 	}
 
-	productID, sslOnly, err := b.db.ProductForLanguage(product, lang)
+	productID, sslOnly, err := b.db.ProductForLanguage(ctx, product, lang)
 	switch {
 	case err == sql.ErrNoRows:
 		return "", nil
@@ -182,7 +187,7 @@ func (b *BouncerHandler) URL(pinHTTPS bool, lang, os, product string) (string, e
 		return "", err
 	}
 
-	_, locationPath, err := b.db.Location(productID, osID)
+	_, locationPath, err := b.db.Location(ctx, productID, osID)
 	switch {
 	case err == sql.ErrNoRows:
 		return "", nil
@@ -342,7 +347,9 @@ func (b *BouncerHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		reqParams.Product = pre2024Product(reqParams.Product)
 	}
 
-	url, err := b.URL(b.shouldPinHTTPS(req), reqParams.Lang, reqParams.OS, reqParams.Product)
+	ctx, cancel := context.WithTimeout(req.Context(), b.DBTimeout)
+	defer cancel()
+	url, err := b.URL(ctx, b.shouldPinHTTPS(req), reqParams.Lang, reqParams.OS, reqParams.Product)
 	if err != nil {
 		http.Error(w, "Internal Server Error.", http.StatusInternalServerError)
 		log.Println(err)

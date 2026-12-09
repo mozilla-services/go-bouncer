@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 
 	_ "github.com/go-sql-driver/mysql"
@@ -26,8 +27,8 @@ func NewDB(dsn string) (*DB, error) {
 // AliasFor returns the alias for a product
 //
 // For example firefox-latest will resolve to the latest version of firefox.
-func (d *DB) AliasFor(product string) (related string, err error) {
-	err = d.QueryRow(
+func (d *DB) AliasFor(ctx context.Context, product string) (related string, err error) {
+	err = d.QueryRowContext(ctx,
 		"SELECT related_product FROM mirror_aliases WHERE alias = ?",
 		product).Scan(&related)
 
@@ -41,8 +42,8 @@ func (d *DB) AliasFor(product string) (related string, err error) {
 }
 
 // OSID returns the id of an operation system, by name
-func (d *DB) OSID(name string) (id string, err error) {
-	err = d.QueryRow(
+func (d *DB) OSID(ctx context.Context, name string) (id string, err error) {
+	err = d.QueryRowContext(ctx,
 		"SELECT id FROM mirror_os WHERE name = ?",
 		name).Scan(&id)
 
@@ -50,9 +51,9 @@ func (d *DB) OSID(name string) (id string, err error) {
 }
 
 // ProductForLanguage returns the product ID given a product name and language.
-func (d *DB) ProductForLanguage(product, lang string) (productID string, sslOnly bool, err error) {
+func (d *DB) ProductForLanguage(ctx context.Context, product, lang string) (productID string, sslOnly bool, err error) {
 	sslInt := 0
-	err = d.QueryRow(
+	err = d.QueryRowContext(ctx,
 		`SELECT prod.id, prod.ssl_only FROM mirror_products AS prod
 		LEFT JOIN mirror_product_langs AS langs ON (prod.id = langs.product_id)
 		WHERE prod.name LIKE ?
@@ -68,8 +69,8 @@ func (d *DB) ProductForLanguage(product, lang string) (productID string, sslOnly
 }
 
 // Location returns the path of the product/os combination
-func (d *DB) Location(productID, osID string) (id, path string, err error) {
-	err = d.QueryRow(
+func (d *DB) Location(ctx context.Context, productID, osID string) (id, path string, err error) {
+	err = d.QueryRowContext(ctx,
 		`SELECT id, path FROM mirror_locations
 			WHERE product_id = ? AND os_id = ?`,
 		productID, osID).Scan(&id, &path)

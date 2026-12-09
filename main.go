@@ -15,7 +15,8 @@ import (
 
 const (
 	// versionFilePath is the path to the `version.json` file in the Docker container.
-	versionFilePath = "/app/version.json"
+	versionFilePath  = "/app/version.json"
+	defaultDBTimeout = 10 * time.Second
 )
 
 func main() {
@@ -39,6 +40,12 @@ func main() {
 			Value:  "user:password@tcp(localhost:3306)/bouncer",
 			Usage:  "Database DSN (https://github.com/go-sql-driver/mysql#dsn-data-source-name)",
 			EnvVar: "BOUNCER_DB_DSN",
+		},
+		cli.DurationFlag{
+			Name:   "db-timeout",
+			Value:  defaultDBTimeout,
+			Usage:  "Time limit for database operations per request",
+			EnvVar: "BOUNCER_DB_TIMEOUT",
 		},
 		cli.StringFlag{
 			Name:   "pin-https-header-name",
@@ -81,6 +88,11 @@ func versionHandler(w http.ResponseWriter, _ *http.Request) {
 
 // Main is the entrypoint of the application.
 func Main(c *cli.Context) {
+	dbTimeout := c.Duration("db-timeout")
+	if dbTimeout <= 0 {
+		log.Fatal("BOUNCER_DB_TIMEOUT (--db-timeout) must be greater than zero")
+	}
+
 	db, err := NewDB(c.String("db-dsn"))
 	if err != nil {
 		log.Fatalf("Could not open DB: %v", err)
@@ -98,6 +110,7 @@ func Main(c *cli.Context) {
 
 	bouncerHandler := &BouncerHandler{
 		db:                 db,
+		DBTimeout:          dbTimeout,
 		CacheTime:          time.Duration(c.Int("cache-time")) * time.Second,
 		PinHTTPSHeaderName: c.String("pin-https-header-name"),
 		PinnedBaseURLHttp:  c.String("pinned-baseurl-http"),
@@ -107,6 +120,7 @@ func Main(c *cli.Context) {
 
 	healthHandler := &HealthHandler{
 		db:        db,
+		DBTimeout: dbTimeout,
 		CacheTime: 5 * time.Second,
 	}
 
