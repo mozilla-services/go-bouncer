@@ -3,7 +3,7 @@ module github.com/mozilla-services/go-bouncer
 go 1.27.4
 
 require (
-	github.com/go-sql-driver/mysql v1.10.2
+	github.com/go-sql-driver/mysql v1.11.0
 	github.com/stretchr/testify v1.12.1
 	github.com/urfave/cli v1.22.17
 )
