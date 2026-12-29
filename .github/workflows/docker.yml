@@ -46,7 +46,7 @@ jobs:
           "$GITHUB_RUN_ID" | tee version.json
 
       - id: gcp-auth
-        uses: google-github-actions/auth@v3.0.0
+        uses: google-github-actions/auth@v3.1.0
         with:
           token_format: 'access_token'
           service_account: artifact-writer@${{ vars.GCP_PROJECT_ID}}.iam.gserviceaccount.com
